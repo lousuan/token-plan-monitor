@@ -1,0 +1,9 @@
+{
+  "uuid": "token-plan-monitor@lousuan.github.io",
+  "name": "Token Plan Monitor",
+  "description": "Show the remaining quota of your AI coding plan subscriptions in the top bar, rotating between configured instances. Each plan card shows the 5-hour, weekly and monthly windows with progress bars, remaining percentages and reset countdowns. Queries the Volcengine AgentPlan official GetAFPUsage OpenAPI (api.volcengine.com) and the OpenCode Go official usage endpoint (opencode.ai /zen/go/v1/usage). Credentials are stored in a local JSON file with 600 permissions, never in GSettings; refresh interval and top bar rotation are configurable.",
+  "shell-version": ["46"],
+  "settings-schema": "org.gnome.shell.extensions.token-plan-usage",
+  "url": "https://github.com/lousuan/token-plan-monitor",
+  "version": 1
+}

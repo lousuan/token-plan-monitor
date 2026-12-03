@@ -1,0 +1,97 @@
+/* Token Plan Usage — 尽量贴近 GNOME 系统视觉，不做夸张装饰 */
+
+.tpu-label {
+    /* 顶栏轮换文本较长，收紧内边距节省面板空间 */
+    padding: 0 4px;
+}
+
+/* 顶栏分段：缩写 / 标签 / 百分比之间的间距 */
+.tpu-topbar {
+    spacing: 4px;
+}
+
+.tpu-ok {
+    color: #33d17a;
+}
+
+.tpu-warning {
+    color: #e5a50a;
+}
+
+.tpu-critical {
+    color: #e01b24;
+}
+
+/* 菜单整体：更宽、更松的纵向节奏 */
+.tpu-menu {
+    min-width: 360px;
+    padding: 4px;
+    spacing: 6px;
+}
+
+/* 服务商卡片：浅灰圆角底，卡片之间由菜单 spacing 分隔 */
+.tpu-card {
+    background-color: rgba(128, 128, 128, 0.10);
+    border-radius: 10px;
+    padding: 0;
+    margin: 0 4px;
+}
+
+.tpu-card-inner {
+    padding: 10px 12px;
+    spacing: 12px;
+}
+
+/* 左列：固定宽度，保证各卡片进度条左对齐 */
+.tpu-card-side {
+    width: 104px;
+    spacing: 2px;
+}
+
+.tpu-provider-name {
+    font-weight: bold;
+}
+
+.tpu-plan {
+    /* 深浅主题均可读的次级颜色 */
+    color: rgba(128, 128, 128, 0.9);
+    font-size: 0.8em;
+}
+
+.tpu-card-windows {
+    spacing: 8px;
+}
+
+.tpu-window {
+    spacing: 3px;
+}
+
+.tpu-window-head {
+    spacing: 6px;
+}
+
+.tpu-window-label {
+    font-size: 0.85em;
+    color: rgba(128, 128, 128, 0.95);
+}
+
+.tpu-percent {
+    font-size: 0.85em;
+    font-weight: bold;
+}
+
+/* 轨道横向撑满整行；颜色与填充比例由 St.DrawingArea 直接绘制 */
+.tpu-bar {
+    height: 6px;
+    margin: 1px 0;
+}
+
+.tpu-meta {
+    color: rgba(128, 128, 128, 0.9);
+    font-size: 0.8em;
+}
+
+.tpu-error {
+    color: #e01b24;
+    font-size: 0.85em;
+}

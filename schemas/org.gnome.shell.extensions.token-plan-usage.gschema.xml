@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.token-plan-usage"
+          path="/org/gnome/shell/extensions/token-plan-usage/">
+    <key name="credentials-path" type="s">
+      <default>''</default>
+      <summary>凭据文件路径</summary>
+      <description>用量凭据 JSON 文件的路径。留空表示使用扩展目录下的 credentials.json。</description>
+    </key>
+    <key name="refresh-interval" type="i">
+      <default>300</default>
+      <range min="60" max="3600"/>
+      <summary>自动刷新间隔（秒）</summary>
+      <description>自动刷新用量的时间间隔，最短 60 秒。</description>
+    </key>
+    <key name="rotate-interval" type="i">
+      <default>5</default>
+      <range min="2" max="120"/>
+      <summary>顶栏轮换间隔（秒）</summary>
+      <description>顶栏轮换显示各服务商用量的时间间隔，最短 2 秒。</description>
+    </key>
+  </schema>
+</schemalist>
