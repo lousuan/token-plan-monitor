@@ -36,22 +36,22 @@ function writeRaw(text) {
 // 1. loadInstances + migration
 // ---------------------------------------------------------------------------
 
-test('load: missing file → []', () => {
-    eq(loadInstances(`${TMP}/does-not-exist.json`), [], 'missing file');
+test('load: missing file → []', async () => {
+    eq(await loadInstances(`${TMP}/does-not-exist.json`), [], 'missing file');
 });
 
-test('load: invalid JSON / scalar → []', () => {
+test('load: invalid JSON / scalar → []', async () => {
     writeRaw('this is { not json');
-    eq(loadInstances(PATH), [], 'garbage JSON');
+    eq(await loadInstances(PATH), [], 'garbage JSON');
     writeRaw('"just a string"');
-    eq(loadInstances(PATH), [], 'scalar');
+    eq(await loadInstances(PATH), [], 'scalar');
     writeRaw('null');
-    eq(loadInstances(PATH), [], 'null');
+    eq(await loadInstances(PATH), [], 'null');
     writeRaw('{}');
-    eq(loadInstances(PATH), [], 'empty legacy object → no instances');
+    eq(await loadInstances(PATH), [], 'empty legacy object → no instances');
 });
 
-test('load: new array format returned as-is', () => {
+test('load: new array format returned as-is', async () => {
     const data = [
         {id: 'demoPlanA-1', type: 'demoPlanA', name: '我的演示', abbr: 'K2',
          credentials: {apiKey: 'sk-1'}},
@@ -59,10 +59,10 @@ test('load: new array format returned as-is', () => {
          credentials: {apiKey: 'sk-2'}},
     ];
     writeRaw(JSON.stringify(data));
-    eq(loadInstances(PATH), data, 'array format unchanged');
+    eq(await loadInstances(PATH), data, 'array format unchanged');
 });
 
-test('load: legacy object form migrates to instances', () => {
+test('load: legacy object form migrates to instances', async () => {
     writeRaw(JSON.stringify({
         opencodeGo: {apiKey: 'sk-go-1'},
         volcengineAgentPlan: {accessKeyId: 'AK', secretAccessKey: 'SK'},
@@ -72,7 +72,7 @@ test('load: legacy object form migrates to instances', () => {
         notAnObject: 'skip-me',
         listValue: [1, 2],
     }));
-    const instances = loadInstances(PATH);
+    const instances = await loadInstances(PATH);
     eq(instances.length, 5, 'one instance per non-null object value');
     eq(instances[0], {
         id: 'opencodeGo-1', type: 'opencodeGo', name: '', abbr: '',
@@ -187,7 +187,7 @@ test('setCredentialField: set/delete key, empty keeps instance', () => {
 // 5. save → reload
 // ---------------------------------------------------------------------------
 
-test('save: pretty JSON array, mode 600, parent dirs created, reload matches', () => {
+test('save: pretty JSON array, mode 600, parent dirs created, reload matches', async () => {
     GLib.unlink(PATH); // 清掉前面的脏文件
     const instances = [
         {id: 'volcengineAgentPlan-1', type: 'volcengineAgentPlan', name: '', abbr: '',
@@ -195,7 +195,7 @@ test('save: pretty JSON array, mode 600, parent dirs created, reload matches', (
         {id: 'demoPlanA-1', type: 'demoPlanA', name: 'My Demo', abbr: 'K2',
          credentials: {apiKey: 'sk-1'}},
     ];
-    saveInstances(PATH, instances); // nested/ 目录尚不存在，应自动创建
+    await saveInstances(PATH, instances); // nested/ 目录尚不存在，应自动创建
 
     const file = Gio.File.new_for_path(PATH);
     const info = file.query_info('unix::mode', Gio.FileQueryInfoFlags.NONE, null);
@@ -212,13 +212,13 @@ test('save: pretty JSON array, mode 600, parent dirs created, reload matches', (
     eq(parsed[1].name, 'My Demo', 'display name persisted');
     eq(parsed[1].abbr, 'K2', 'abbreviation persisted');
 
-    eq(loadInstances(PATH), instances, 'reload matches');
+    eq(await loadInstances(PATH), instances, 'reload matches');
 });
 
-test('save: overwrite keeps mode 600 and replaces content', () => {
+test('save: overwrite keeps mode 600 and replaces content', async () => {
     const first = [{id: 'opencodeGo-1', type: 'opencodeGo', name: '', abbr: '',
         credentials: {workspaceId: 'ws-1', authCookie: 'auth'}}];
-    saveInstances(PATH, first);
+    await saveInstances(PATH, first);
 
     const info = Gio.File.new_for_path(PATH)
         .query_info('unix::mode', Gio.FileQueryInfoFlags.NONE, null);
@@ -226,8 +226,8 @@ test('save: overwrite keeps mode 600 and replaces content', () => {
 
     const second = [{id: 'demoPlanA-1', type: 'demoPlanA', name: '', abbr: '',
         credentials: {apiKey: 'sk-2'}}];
-    saveInstances(PATH, second);
-    const reloaded = loadInstances(PATH);
+    await saveInstances(PATH, second);
+    const reloaded = await loadInstances(PATH);
     eq(reloaded.length, 1, 'old content replaced');
     eq(reloaded[0].id, 'demoPlanA-1', 'new content');
     eq(reloaded[0].credentials.apiKey, 'sk-2', 'new credentials');

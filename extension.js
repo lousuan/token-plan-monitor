@@ -151,6 +151,9 @@ const UsageIndicator = GObject.registerClass(class UsageIndicator extends PanelM
         this._timerId = 0;
         this._rotateTimerId = 0;
         this._rotateIndex = 0;
+        this._fileMonitor = null;   // 凭据文件监视：设置页保存后自动刷新
+        this._monitorId = 0;
+        this._refreshDebounceId = 0;
         this._destroyed = false;
 
         // 顶栏分段容器：缩写/标签保持面板默认色，百分比按各自阈值着色
@@ -180,6 +183,7 @@ const UsageIndicator = GObject.registerClass(class UsageIndicator extends PanelM
             this._restartRotateTimer();
         });
         this._credsId = this._settings.connect('changed::credentials-path', () => {
+            this._syncFileMonitor();
             this._refresh();
         });
     }
@@ -194,9 +198,52 @@ const UsageIndicator = GObject.registerClass(class UsageIndicator extends PanelM
         }
         if (this._destroyed)
             return;
+        this._syncFileMonitor();
         this._restartTimer();
         this._startRotateTimer();
         await this._refresh();
+    }
+
+    // 监视凭据文件：设置页保存（或手工编辑 JSON）后自动刷新，
+    // 不必等定时周期或点开菜单。监视失败时退回纯定时刷新。
+    _syncFileMonitor() {
+        if (this._fileMonitor) {
+            if (this._monitorId) {
+                this._fileMonitor.disconnect(this._monitorId);
+                this._monitorId = 0;
+            }
+            this._fileMonitor.cancel();
+            this._fileMonitor = null;
+        }
+        const credPath = this._settings.get_string('credentials-path')
+            || `${this._extension.path}/credentials.json`;
+        try {
+            this._fileMonitor = Gio.File.new_for_path(credPath)
+                .monitor_file(Gio.FileMonitorFlags.NONE, null);
+        } catch (e) {
+            return;
+        }
+        this._monitorId = this._fileMonitor.connect('changed',
+            (monitor, file, otherFile, eventType) => {
+                if (eventType !== Gio.FileMonitorEvent.CHANGED
+                    && eventType !== Gio.FileMonitorEvent.CHANGES_DONE_HINT
+                    && eventType !== Gio.FileMonitorEvent.CREATED
+                    && eventType !== Gio.FileMonitorEvent.DELETED)
+                    return;
+                this._scheduleRefreshSoon();
+            });
+    }
+
+    // 合并短时间内的多次文件事件，1 秒后统一刷新一次
+    _scheduleRefreshSoon() {
+        if (this._destroyed || this._refreshDebounceId)
+            return;
+        this._refreshDebounceId = GLib.timeout_add_seconds(
+            GLib.PRIORITY_DEFAULT, 1, () => {
+                this._refreshDebounceId = 0;
+                this._refresh();
+                return GLib.SOURCE_REMOVE;
+            });
     }
 
     // 顶栏轮换计时器：与刷新计时器相互独立，间隔可在设置中配置
@@ -480,6 +527,18 @@ const UsageIndicator = GObject.registerClass(class UsageIndicator extends PanelM
         if (this._rotateTimerId) {
             GLib.Source.remove(this._rotateTimerId);
             this._rotateTimerId = 0;
+        }
+        if (this._refreshDebounceId) {
+            GLib.Source.remove(this._refreshDebounceId);
+            this._refreshDebounceId = 0;
+        }
+        if (this._fileMonitor) {
+            if (this._monitorId) {
+                this._fileMonitor.disconnect(this._monitorId);
+                this._monitorId = 0;
+            }
+            this._fileMonitor.cancel();
+            this._fileMonitor = null;
         }
         if (this._cancellable) {
             this._cancellable.cancel();

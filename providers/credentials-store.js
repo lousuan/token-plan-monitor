@@ -12,18 +12,32 @@ const _encoder = new TextEncoder();
 // 读取实例数组。新格式为 JSON 数组；旧格式对象 {type: {...fields}} 在内存中
 // 迁移为实例（迁移只在加载时进行，文件在下次保存时才写成新格式）；
 // 缺失/不可读/损坏/标量返回 []。
-export function loadInstances(path) {
+// EGO 规范：shell 代码禁止同步文件 IO，读写一律走 *_async。
+export async function loadInstances(path) {
     let parsed;
     try {
         const file = Gio.File.new_for_path(path);
-        const [ok, bytes] = file.load_contents(null);
-        if (!ok)
-            return [];
+        const bytes = await loadFileContents(file);
         parsed = JSON.parse(_decoder.decode(bytes));
     } catch (e) {
         return [];
     }
     return migrateToInstances(parsed);
+}
+
+function loadFileContents(file) {
+    return new Promise((resolve, reject) => {
+        file.load_contents_async(null, (source, result) => {
+            try {
+                const [ok, bytes] = source.load_contents_finish(result);
+                if (!ok)
+                    throw new Error('failed to read credentials file');
+                resolve(bytes);
+            } catch (e) {
+                reject(e);
+            }
+        });
+    });
 }
 
 // 把任意加载到的 JSON 值规整为实例数组（只读，不改动原值）。
@@ -120,15 +134,46 @@ export function resolveAbbr(instance, meta) {
     return trimmed || meta?.abbreviationDefault || '';
 }
 
-// 以美观 JSON 数组写入文件并设置 600 权限；必要时创建父目录。抛错由调用方处理。
-export function saveInstances(path, instances) {
+// 以美观 JSON 数组写入文件并设置 600 权限；必要时创建父目录。
+// 异步写；抛错由调用方处理。
+export async function saveInstances(path, instances) {
     const file = Gio.File.new_for_path(path);
     const parent = file.get_parent();
     if (parent)
         GLib.mkdir_with_parents(parent.get_path(), 0o700);
     const json = `${JSON.stringify(instances ?? [], null, 2)}\n`;
-    file.replace_contents(_encoder.encode(json), null, false,
-        Gio.FileCreateFlags.NONE, null);
-    file.set_attribute_uint32('unix::mode', 0o600,
-        Gio.FileQueryInfoFlags.NONE, null);
+    await replaceFileContents(file, _encoder.encode(json));
+    await setFileMode(file, 0o600);
+}
+
+function replaceFileContents(file, bytes) {
+    return new Promise((resolve, reject) => {
+        file.replace_contents_async(bytes, null, false,
+            Gio.FileCreateFlags.NONE, null, (source, result) => {
+                try {
+                    source.replace_contents_finish(result);
+                    resolve();
+                } catch (e) {
+                    reject(e);
+                }
+            });
+    });
+}
+
+function setFileMode(file, mode) {
+    return new Promise((resolve, reject) => {
+        // Gio.File 没有单一属性的 *_async 便捷方法；
+        // 正确路径是把 unix::mode 塞进 FileInfo 走 set_attributes_async。
+        const info = Gio.FileInfo.new();
+        info.set_attribute_uint32('unix::mode', mode);
+        file.set_attributes_async(info, Gio.FileQueryInfoFlags.NONE,
+            GLib.PRIORITY_DEFAULT, null, (source, result) => {
+                try {
+                    source.set_attributes_finish(result);
+                    resolve();
+                } catch (e) {
+                    reject(e);
+                }
+            });
+    });
 }

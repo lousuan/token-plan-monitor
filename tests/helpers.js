@@ -1,20 +1,28 @@
 // Tiny assertion helper for gjs -m test files.
 // Prints PASS/FAIL per case and exits nonzero on any failure.
+// test() 支持异步用例：按注册顺序依次 await 执行。
+// gjs -m 在模块求值后不会为 pending promise/GIO 回调驻留事件循环，
+// 因此 done() 显式跑一个 GLib 主循环，直到队列清空后输出汇总并退出。
 
+import GLib from 'gi://GLib';
 import System from 'system';
 
 let passed = 0;
 let failed = 0;
+let chain = Promise.resolve();
 
 export function test(name, fn) {
-    try {
-        fn();
-        passed++;
-        print(`PASS: ${name}`);
-    } catch (err) {
-        failed++;
-        print(`FAIL: ${name}: ${err?.message ?? err}`);
-    }
+    chain = chain.then(async () => {
+        try {
+            await fn();
+            passed++;
+            print(`PASS: ${name}`);
+        } catch (err) {
+            failed++;
+            print(`FAIL: ${name}: ${err?.message ?? err}`);
+        }
+    });
+    return chain;
 }
 
 export function ok(condition, message = 'expected truthy') {
@@ -52,6 +60,11 @@ export function throws(fn, pattern, message = 'throws') {
 }
 
 export function done() {
+    // 注意：System.exit 在 promise 回调内会被 GJS 吞成未处理 rejection，
+    // 因此回调里只 quit 主循环，退出码在 loop.run() 返回后于模块层设置。
+    const loop = GLib.MainLoop.new(null, false);
+    chain.then(() => loop.quit());
+    loop.run();
     print(`\n${passed} passed, ${failed} failed`);
     System.exit(failed > 0 ? 1 : 0);
 }

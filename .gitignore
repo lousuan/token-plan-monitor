@@ -1,3 +1,4 @@
 credentials.json
 schemas/gschemas.compiled
 dist/
+.venv-lint/

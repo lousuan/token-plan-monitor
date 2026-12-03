@@ -5,5 +5,5 @@
   "shell-version": ["46"],
   "settings-schema": "org.gnome.shell.extensions.token-plan-usage",
   "url": "https://github.com/lousuan/token-plan-monitor",
-  "version": 1
+  "version": 2
 }

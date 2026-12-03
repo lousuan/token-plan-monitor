@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# 提交前总闸：schema 严格编译、全部 JS 语法检查、全量单元测试、Shexli 静态分析。
+# 任一步失败即阻止提交。由 git core.hooksPath 指向本目录（tools/hooks/pre-commit）。
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+echo "== glib-compile-schemas --strict"
+glib-compile-schemas --strict schemas
+
+echo "== node --check (all shipped js)"
+node --check extension.js
+node --check prefs.js
+node --check panel-format.js
+for f in providers/*.js; do node --check "$f"; done
+
+echo "== unit tests"
+tools/run-tests.sh >/dev/null
+
+echo "== shexli (EGO static analysis)"
+tools/lint.sh
+
+echo "PRE-COMMIT CHECKS PASSED"

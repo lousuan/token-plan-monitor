@@ -35,16 +35,17 @@ export default class TokenPlanUsagePreferences extends ExtensionPreferences {
         let credPath = '';
         let instances = [];
 
-        const reload = () => {
+        // 凭据读写均为异步（EGO 规范：禁止同步文件 IO）；
+        // credPath 同步先算好，保存时始终有正确路径。
+        const reload = async () => {
             credPath = settings.get_string('credentials-path')
                 || `${this.path}/credentials.json`;
-            instances = loadInstances(credPath);
+            instances = await loadInstances(credPath);
         };
-        reload();
 
-        const save = () => {
+        const save = async () => {
             try {
-                saveInstances(credPath, instances);
+                await saveInstances(credPath, instances);
                 return true;
             } catch (e) {
                 // 不输出任何凭据内容
@@ -100,10 +101,11 @@ export default class TokenPlanUsagePreferences extends ExtensionPreferences {
                 }));
                 row.connect('activated', () => {
                     // 凭据路径可能刚改过：打开子页前从磁盘重新加载
-                    reload();
-                    refreshList();
-                    window.push_subpage(this._buildProviderSubpage(
-                        window, settings, inst.id, () => instances, applyUpdate));
+                    reload().then(() => {
+                        refreshList();
+                        window.push_subpage(this._buildProviderSubpage(
+                            window, settings, inst.id, () => instances, applyUpdate));
+                    });
                 });
                 providersGroup.add(row);
                 instanceRows.push(row);
@@ -112,31 +114,33 @@ export default class TokenPlanUsagePreferences extends ExtensionPreferences {
 
         const applyUpdate = next => {
             instances = next;
-            if (save())
-                refreshList();
+            save().then(ok => ok && refreshList());
         };
 
         addButton.connect('clicked', () => {
             const dialog = this._buildTypeDialog(meta => {
-                reload();
-                const inst = {
-                    id: makeInstanceId(instances, meta.id),
-                    type: meta.id,
-                    name: '',
-                    abbr: '',
-                    credentials: {},
-                };
-                instances = upsertInstance(instances, inst);
-                if (!save())
-                    return;
-                refreshList();
-                window.push_subpage(this._buildProviderSubpage(
-                    window, settings, inst.id, () => instances, applyUpdate));
+                reload().then(() => {
+                    const inst = {
+                        id: makeInstanceId(instances, meta.id),
+                        type: meta.id,
+                        name: '',
+                        abbr: '',
+                        credentials: {},
+                    };
+                    instances = upsertInstance(instances, inst);
+                    save().then(ok => {
+                        if (!ok)
+                            return;
+                        refreshList();
+                        window.push_subpage(this._buildProviderSubpage(
+                            window, settings, inst.id, () => instances, applyUpdate));
+                    });
+                });
             });
             dialog.present(window);
         });
 
-        refreshList();
+        reload().then(() => refreshList());
 
         // ---- 通用 ----
         const group = new Adw.PreferencesGroup({

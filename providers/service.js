@@ -59,7 +59,7 @@ export class UsageService {
             ? credentialsPath
             : `${this._extensionPath}/credentials.json`;
 
-        const instances = loadInstances(path);
+        const instances = await loadInstances(path);
         const results = await Promise.all(instances.map(instance =>
             this._refreshInstance(instance, cancellable)));
         return results.filter(result => result !== null);
