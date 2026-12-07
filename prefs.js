@@ -283,115 +283,117 @@ export default class TokenPlanUsagePreferences extends ExtensionPreferences {
         });
         group.add(abbrRow);
 
-        // 可选：接口查不到月度重置时间时，按“每月 N 日 HH:MM:SS”计算。
-        // 用日期/时间选择器编辑，控件本身保证取值合法，无需手动校验。
-        const twoDigits = n => (n < 10 ? `0${n}` : `${n}`);
-        const formatResetSpec = spec => {
-            const parsed = parseMonthlyResetSpec(spec);
-            if (parsed === null)
-                return '未配置';
-            return `每月 ${parsed.day} 日 ${twoDigits(parsed.hh)}:${twoDigits(parsed.mm)}:${twoDigits(parsed.ss)}`;
-        };
+        // OpenCode Go 的官方接口会返回月窗口 resetsAt，不提供手动月重置选项。
+        // 其他类型仍可配置：接口查不到月度重置时间时，按“每月 N 日 HH:MM:SS”计算。
+        if (meta.id !== 'opencodeGo') {
+            const twoDigits = n => (n < 10 ? `0${n}` : `${n}`);
+            const formatResetSpec = spec => {
+                const parsed = parseMonthlyResetSpec(spec);
+                if (parsed === null)
+                    return '未配置';
+                return `每月 ${parsed.day} 日 ${twoDigits(parsed.hh)}:${twoDigits(parsed.mm)}:${twoDigits(parsed.ss)}`;
+            };
 
-        const monthResetRow = new Adw.ActionRow({
-            title: '月度重置时间（可选）',
-            subtitle: formatResetSpec(inst?.monthlyReset ?? inst?.monthlyResetDay),
-            activatable: true,
-        });
-        monthResetRow.set_tooltip_text('接口查不到月度重置时间时使用：每月 N 日的指定时刻');
-        group.add(monthResetRow);
-
-        // ---- 弹出选择器：日历（只取日）+ 时分秒微调 + 清除/确定 ----
-        const popover = new Gtk.Popover({
-            has_arrow: true,
-            autohide: true,
-        });
-        popover.set_parent(monthResetRow);
-
-        const popBox = new Gtk.Box({
-            orientation: Gtk.Orientation.VERTICAL,
-            spacing: 12,
-            margin_top: 12,
-            margin_bottom: 12,
-            margin_start: 12,
-            margin_end: 12,
-        });
-        popover.set_child(popBox);
-
-        const calendar = new Gtk.Calendar();
-        popBox.append(calendar);
-
-        const timeBox = new Gtk.Box({
-            orientation: Gtk.Orientation.HORIZONTAL,
-            spacing: 6,
-            halign: Gtk.Align.CENTER,
-        });
-        popBox.append(timeBox);
-
-        const makeSpin = (max, step) => {
-            const spin = new Gtk.SpinButton({
-                adjustment: new Gtk.Adjustment({
-                    lower: 0,
-                    upper: max,
-                    step_increment: step,
-                    page_increment: step * 5,
-                }),
-                numeric: true,
-                width_chars: 3,
+            const monthResetRow = new Adw.ActionRow({
+                title: '月度重置时间（可选）',
+                subtitle: formatResetSpec(inst?.monthlyReset ?? inst?.monthlyResetDay),
+                activatable: true,
             });
-            return spin;
-        };
-        const hourSpin = makeSpin(23, 1);
-        const minuteSpin = makeSpin(59, 1);
-        const secondSpin = makeSpin(59, 5);
-        for (const [spin, unit] of [[hourSpin, '时'], [minuteSpin, '分'], [secondSpin, '秒']]) {
-            timeBox.append(spin);
-            timeBox.append(new Gtk.Label({label: unit, valign: Gtk.Align.CENTER}));
+            monthResetRow.set_tooltip_text('接口查不到月度重置时间时使用：每月 N 日的指定时刻');
+            group.add(monthResetRow);
+
+            // ---- 弹出选择器：日历（只取日）+ 时分秒微调 + 清除/确定 ----
+            const popover = new Gtk.Popover({
+                has_arrow: true,
+                autohide: true,
+            });
+            popover.set_parent(monthResetRow);
+
+            const popBox = new Gtk.Box({
+                orientation: Gtk.Orientation.VERTICAL,
+                spacing: 12,
+                margin_top: 12,
+                margin_bottom: 12,
+                margin_start: 12,
+                margin_end: 12,
+            });
+            popover.set_child(popBox);
+
+            const calendar = new Gtk.Calendar();
+            popBox.append(calendar);
+
+            const timeBox = new Gtk.Box({
+                orientation: Gtk.Orientation.HORIZONTAL,
+                spacing: 6,
+                halign: Gtk.Align.CENTER,
+            });
+            popBox.append(timeBox);
+
+            const makeSpin = (max, step) => {
+                const spin = new Gtk.SpinButton({
+                    adjustment: new Gtk.Adjustment({
+                        lower: 0,
+                        upper: max,
+                        step_increment: step,
+                        page_increment: step * 5,
+                    }),
+                    numeric: true,
+                    width_chars: 3,
+                });
+                return spin;
+            };
+            const hourSpin = makeSpin(23, 1);
+            const minuteSpin = makeSpin(59, 1);
+            const secondSpin = makeSpin(59, 5);
+            for (const [spin, unit] of [[hourSpin, '时'], [minuteSpin, '分'], [secondSpin, '秒']]) {
+                timeBox.append(spin);
+                timeBox.append(new Gtk.Label({label: unit, valign: Gtk.Align.CENTER}));
+            }
+
+            const buttonBox = new Gtk.Box({
+                orientation: Gtk.Orientation.HORIZONTAL,
+                spacing: 6,
+                halign: Gtk.Align.END,
+            });
+            popBox.append(buttonBox);
+
+            const clearButton = new Gtk.Button({label: '清除'});
+            const okButton = new Gtk.Button({label: '确定'});
+            okButton.add_css_class('suggested-action');
+            buttonBox.append(clearButton);
+            buttonBox.append(okButton);
+
+            // 每次打开时用已保存的值初始化日历与时分秒
+            popover.connect('show', () => {
+                const parsed = parseMonthlyResetSpec(
+                    findInstance(getInstances(), instanceId)?.monthlyReset);
+                if (parsed !== null)
+                    calendar.day = parsed.day;
+                else
+                    calendar.day = new Date().getDate();
+                hourSpin.value = parsed?.hh ?? 0;
+                minuteSpin.value = parsed?.mm ?? 0;
+                secondSpin.value = parsed?.ss ?? 0;
+            });
+
+            monthResetRow.connect('activated', () => popover.popup());
+
+            clearButton.connect('clicked', () => {
+                applyUpdate(updateInstance(getInstances(), instanceId,
+                    {monthlyReset: null}));
+                monthResetRow.set_subtitle('未配置');
+                popover.popdown();
+            });
+
+            okButton.connect('clicked', () => {
+                const spec = `${calendar.day} ${twoDigits(hourSpin.value)}`
+                    + `:${twoDigits(minuteSpin.value)}:${twoDigits(secondSpin.value)}`;
+                applyUpdate(updateInstance(getInstances(), instanceId,
+                    {monthlyReset: spec}));
+                monthResetRow.set_subtitle(formatResetSpec(spec));
+                popover.popdown();
+            });
         }
-
-        const buttonBox = new Gtk.Box({
-            orientation: Gtk.Orientation.HORIZONTAL,
-            spacing: 6,
-            halign: Gtk.Align.END,
-        });
-        popBox.append(buttonBox);
-
-        const clearButton = new Gtk.Button({label: '清除'});
-        const okButton = new Gtk.Button({label: '确定'});
-        okButton.add_css_class('suggested-action');
-        buttonBox.append(clearButton);
-        buttonBox.append(okButton);
-
-        // 每次打开时用已保存的值初始化日历与时分秒
-        popover.connect('show', () => {
-            const parsed = parseMonthlyResetSpec(
-                findInstance(getInstances(), instanceId)?.monthlyReset);
-            if (parsed !== null)
-                calendar.day = parsed.day;
-            else
-                calendar.day = new Date().getDate();
-            hourSpin.value = parsed?.hh ?? 0;
-            minuteSpin.value = parsed?.mm ?? 0;
-            secondSpin.value = parsed?.ss ?? 0;
-        });
-
-        monthResetRow.connect('activated', () => popover.popup());
-
-        clearButton.connect('clicked', () => {
-            applyUpdate(updateInstance(getInstances(), instanceId,
-                {monthlyReset: null}));
-            monthResetRow.set_subtitle('未配置');
-            popover.popdown();
-        });
-
-        okButton.connect('clicked', () => {
-            const spec = `${calendar.day} ${twoDigits(hourSpin.value)}`
-                + `:${twoDigits(minuteSpin.value)}:${twoDigits(secondSpin.value)}`;
-            applyUpdate(updateInstance(getInstances(), instanceId,
-                {monthlyReset: spec}));
-            monthResetRow.set_subtitle(formatResetSpec(spec));
-            popover.popdown();
-        });
 
         for (const field of meta.credentialFields)
             group.add(this._buildCredentialRow(instanceId, field, getInstances, applyUpdate));

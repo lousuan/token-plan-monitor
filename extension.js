@@ -435,7 +435,7 @@ const UsageIndicator = GObject.registerClass(class UsageIndicator extends PanelM
 
         // 左列：实例显示名，下方小字为 类型 · 套餐（类型必须可见）
         const side = new St.BoxLayout({
-            vertical: true,
+            orientation: Clutter.Orientation.VERTICAL,
             style_class: 'tpu-card-side',
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -465,7 +465,7 @@ const UsageIndicator = GObject.registerClass(class UsageIndicator extends PanelM
         }
 
         const windowsBox = new St.BoxLayout({
-            vertical: true,
+            orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
             style_class: 'tpu-card-windows',
         });
@@ -485,7 +485,7 @@ const UsageIndicator = GObject.registerClass(class UsageIndicator extends PanelM
         const percentText = slot.infinite ? '∞' : `${slot.remaining}%`;
 
         const row = new St.BoxLayout({
-            vertical: true,
+            orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
             style_class: 'tpu-window',
         });

@@ -7,6 +7,9 @@
 //     "rolling":  { "status": "ok"|"rate-limited", "percent": 0-100, "resetsAt": "<ISO>" },
 //     "weekly":   { ... },
 //     "monthly":  { ... } } }
+//
+// 官方接口不返回套餐到期时间或 API Key 过期时间；只有各窗口的 resetsAt。
+// monthly.resetsAt 是当前付费周期的结束/续费时刻（月窗口重置），不是独立的过期字段。
 
 import {send, statusError} from './http.js';
 import {

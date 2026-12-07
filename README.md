@@ -2,7 +2,7 @@
 
 GNOME Shell 顶栏扩展：轮换显示多个 AI Coding Plan 的剩余额度（5 小时 / 周 / 月窗口），点击查看各套餐卡片、进度条与重置倒计时。
 
-只使用各 Provider **官方公开文档**提供的查询方式。
+支持 GNOME Shell 46–50。只使用各 Provider **官方公开文档**提供的查询方式。
 
 ## 支持情况
 
@@ -13,9 +13,11 @@ GNOME Shell 顶栏扩展：轮换显示多个 AI Coding Plan 的剩余额度（5
 
 同一个 Provider 类型可以添加多个实例（不同订阅分别显示）。扩展只查询已填写凭据的实例；查询失败时不会把未知状态显示成 `0%`。
 
+OpenCode Go 的官方用量接口只返回 5 小时 / 周 / 月三个窗口的 `percent` 与 `resetsAt`，**不提供**套餐到期时间或 API Key 过期时间。月窗口的 `resetsAt` 是当前付费周期的结束/续费时刻，扩展已把它作为月窗口的重置倒计时显示；没有单独的“套餐过期”字段可查。
+
 ## 配置凭据
 
-最简单的方式是打开扩展的**设置页**：右上角 **+** 添加服务商，进入子页编辑显示名称、顶栏缩写、凭据字段（密钥默认掩码，右侧按钮可查看）和可选的月度重置时间。凭据保存在本地 `credentials.json`（权限 600），不写入 GSettings。
+最简单的方式是打开扩展的**设置页**：右上角 **+** 添加服务商，进入子页编辑显示名称、顶栏缩写和凭据字段（密钥默认掩码，右侧按钮可查看）。OpenCode Go 不显示月度重置选项（接口会返回月窗口重置时间）；其他服务商可选手动配置。凭据保存在本地 `credentials.json`（权限 600），不写入 GSettings。
 
 手工编辑 JSON 同样支持：
 
@@ -26,7 +28,7 @@ chmod 600 credentials.json
 
 - `opencodeGo.apiKey`：OpenCode Go 的 API Key（控制台或 `opencode auth` 获取）。
 - `volcengineAgentPlan.accessKeyId` / `secretAccessKey`：IAM AK/SK，不是模型推理 API Key。建议使用仅有必要只读权限的子账号凭据。
-- 每个实例可配置 `monthlyReset`（如 `17 08:30:00`）：接口不返回月度重置时间时，按每月该时刻计算倒计时。
+- `volcengineAgentPlan` 实例可配置 `monthlyReset`（如 `17 08:30:00`）：接口不返回月度重置时间时，按每月该时刻计算倒计时。OpenCode Go 不使用该选项。
 
 不要提交 `credentials.json`；它已被 `.gitignore` 排除。设置页可以指定凭据文件路径，留空时读取扩展目录中的 `credentials.json`。
 
