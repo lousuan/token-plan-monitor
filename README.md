@@ -70,6 +70,9 @@ X11 会话可按 `Alt+F2` 输入 `r` 重载 Shell；Wayland 会话需注销后�
 
 ```bash
 glib-compile-schemas --strict schemas
-tools/run-tests.sh          # 全部单元测试；或逐个运行 tests/provider/*.js
+tools/run-tests.sh          # 全部纯 JS 单元测试；或逐个运行 tests/provider/*.js
+tools/test-shell.sh         # GNOME 50+：临时 headless Shell 冒烟测试，不需要注销
 tools/package.sh             # 生成可上传 extensions.gnome.org 的 zip
 ```
+
+`tools/test-shell.sh` 会重新打包，用 `gnome-shell-test-tool --headless` 启动一个全新的临时 GNOME Shell，安装并启用扩展，确认顶栏指示器和后端模块能正常加载。它不会影响当前桌面，也不会触发注销。
