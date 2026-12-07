@@ -8,6 +8,7 @@ import {
     findWindow,
     resetTimestamp,
     formatCountdown,
+    formatMonthlyResetText,
     roundPercent,
     canonicalSlots,
     CANONICAL_SLOTS,
@@ -63,6 +64,21 @@ test('countdown: epoch seconds scaled, ISO string parsed', () => {
     eq(resetTimestamp(1730500000000), 1730500000000, 'epoch ms kept');
     eq(resetTimestamp('2026-08-12T10:00:00Z'), NOW, 'ISO string parsed');
     eq(formatCountdown('2026-08-12T12:35:00Z', NOW), '2h35m', 'ISO countdown');
+});
+
+test('monthly reset text: ≥1d → days, <1d → hours', () => {
+    eq(formatMonthlyResetText(NOW + 6 * DAY + 4 * HOUR, NOW), '6 天后重置',
+        'full days only');
+    eq(formatMonthlyResetText(NOW + DAY, NOW), '1 天后重置', 'exactly 1 day');
+    eq(formatMonthlyResetText(NOW + DAY + 23 * HOUR, NOW), '1 天后重置',
+        'days floored');
+    eq(formatMonthlyResetText(NOW + 23 * HOUR + 59 * MIN, NOW), '23 小时后重置',
+        'under 1 day → hours');
+    eq(formatMonthlyResetText(NOW + 30 * MIN, NOW), '1 小时后重置',
+        'under 1 hour → 1 hour');
+    eq(formatMonthlyResetText(NOW - 1000, NOW), '即将重置', 'expired');
+    eq(formatMonthlyResetText(null, NOW), '', 'missing resetAt → no suffix');
+    eq(formatMonthlyResetText('not a date', NOW), '', 'invalid resetAt → no suffix');
 });
 
 // ---------------------------------------------------------------------------
@@ -137,8 +153,9 @@ test('topbar: month window with real percent shows remaining', () => {
             {id: 'month', label: '月', usedPercent: 55, resetAt: NOW + 18 * DAY + 6 * HOUR},
         ],
     };
-    eq(formatProviderTopbar(result, NOW), 'VE 5小时 88% 周 72% 月 45%',
-        'month remaining = 100 - 55 = 45');
+    eq(formatProviderTopbar(result, NOW),
+        'VE 5小时 88% 周 72% 月 45% | 18 天后重置',
+        'month remaining = 100 - 55 = 45; monthly reset suffix appended');
 });
 
 test('topbar: monthTool is not the month slot (month → ∞)', () => {
@@ -164,8 +181,8 @@ test('topbar: missing 5h and null-percent month both render ∞', () => {
         ],
     };
     // used 41.2 → 41 → 剩余 59；5h 缺失与月 null 百分比都是 ∞
-    eq(formatProviderTopbar(result, NOW), 'XW 5小时 ∞ 周 59% 月 ∞',
-        'missing window and null percent both ∞; slot order fixed');
+    eq(formatProviderTopbar(result, NOW), 'XW 5小时 ∞ 周 59% 月 ∞ | 18 天后重置',
+        'missing window and null percent both ∞; monthly reset still appended');
 });
 
 test('topbar: empty/null results still show all three slots as ∞', () => {
@@ -232,6 +249,45 @@ test('segments: string version is derived from segments (always in sync)', () =>
         'formatProviderTopbar === segment texts joined with single spaces');
     eq(formatProviderTopbar(result, NOW), 'DM 5小时 88% 周 72% 月 ∞',
         'topbar string: remaining values + ∞ month');
+});
+
+test('segments: monthly reset suffix uses plain role', () => {
+    const result = {
+        abbr: 'OC',
+        windows: [
+            {id: 'rollingUsage', label: '5 小时', usedPercent: 1},
+            {id: 'weeklyUsage', label: '周', usedPercent: 0},
+            {id: 'monthlyUsage', label: '月', usedPercent: 9, resetAt: NOW + 6 * DAY + 4 * HOUR},
+        ],
+    };
+    const segments = formatProviderTopbarSegments(result, NOW);
+    eq(segments.slice(-2), [
+        {text: '|', role: 'plain'},
+        {text: '6 天后重置', role: 'plain'},
+    ], 'separator and countdown are plain text');
+    eq(formatProviderTopbar(result, NOW),
+        'OC 5小时 99% 周 100% 月 91% | 6 天后重置',
+        'suffix appended after the three quota slots');
+});
+
+test('segments: no monthly reset time keeps the old format', () => {
+    const result = {
+        abbr: 'VE',
+        windows: [
+            {id: 'month', label: '月', usedPercent: 55, resetAt: null},
+        ],
+    };
+    eq(formatProviderTopbarSegments(result, NOW), [
+        {text: 'VE', role: 'abbr'},
+        {text: '5小时', role: 'label'},
+        {text: '∞', role: 'percent', percent: null, infinite: true},
+        {text: '周', role: 'label'},
+        {text: '∞', role: 'percent', percent: null, infinite: true},
+        {text: '月', role: 'label'},
+        {text: '45%', role: 'percent', percent: 45, infinite: false},
+    ], 'no separator or countdown when resetAt is missing');
+    eq(formatProviderTopbar(result, NOW), 'VE 5小时 ∞ 周 ∞ 月 45%',
+        'old topbar string unchanged');
 });
 
 // ---------------------------------------------------------------------------

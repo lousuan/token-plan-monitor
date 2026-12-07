@@ -76,6 +76,20 @@ export function formatCountdown(resetAt, now = Date.now()) {
     return `${days}d${Math.floor((diff % 86400e3) / 3600e3)}h`;
 }
 
+// 顶栏月度重置文案：≥1 天只显示整天，<1 天显示小时（不足 1 小时按 1 小时）；
+// 已到期显示“即将重置”。resetAt 无效返回 ''（顶栏保持原样式，不追加后缀）。
+export function formatMonthlyResetText(resetAt, now = Date.now()) {
+    const ts = resetTimestamp(resetAt);
+    if (ts === null)
+        return '';
+    const diff = ts - now;
+    if (diff <= 0)
+        return '即将重置';
+    if (diff >= 86400e3)
+        return `${Math.floor(diff / 86400e3)} 天后重置`;
+    return `${Math.max(1, Math.floor(diff / 3600e3))} 小时后重置`;
+}
+
 export function roundPercent(value) {
     if (value === null || value === undefined || value === '')
         return null;
@@ -115,10 +129,12 @@ export function canonicalSlots(result) {
 // 空格分隔由渲染方/派生方统一处理。形如
 // [{text:'KM', role:'abbr'}, {text:'5小时', role:'label'},
 //  {text:'90%', role:'percent', percent:90, infinite:false}, …,
-//  {text:'∞', role:'percent', percent:null, infinite:true}]
-export function formatProviderTopbarSegments(result) {
+//  {text:'∞', role:'percent', percent:null, infinite:true},
+//  {text:'|', role:'plain'}, {text:'6 天后重置', role:'plain'}]
+export function formatProviderTopbarSegments(result, now = Date.now()) {
+    const slots = canonicalSlots(result);
     const segments = [{text: normalizeAbbr(result?.abbr), role: 'abbr'}];
-    for (const slot of canonicalSlots(result)) {
+    for (const slot of slots) {
         // 顶栏标签内不留空格（'5 小时' → '5小时'）
         segments.push({text: slot.label.replace(/\s+/g, ''), role: 'label'});
         if (slot.infinite) {
@@ -132,13 +148,21 @@ export function formatProviderTopbarSegments(result) {
             });
         }
     }
+    // 月度窗口有重置时间时追加普通颜色的“| x 天后重置”。
+    // 查不到时间就不追加，保持原有格式。
+    const monthSlot = slots.find(slot => slot.kind === 'month');
+    const monthlyReset = formatMonthlyResetText(monthSlot?.window?.resetAt, now);
+    if (monthlyReset) {
+        segments.push({text: '|', role: 'plain'});
+        segments.push({text: monthlyReset, role: 'plain'});
+    }
     return segments;
 }
 
 // 字符串版本直接从分段派生，保证两者永远一致。
-// 形如 'KM 5小时 90% 周 72% 月 ∞'
+// 形如 'KM 5小时 90% 周 72% 月 ∞ | 6 天后重置'
 export function formatProviderTopbar(result, now = Date.now()) {
-    return formatProviderTopbarSegments(result)
+    return formatProviderTopbarSegments(result, now)
         .map(segment => segment.text)
         .join(' ');
 }
