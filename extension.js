@@ -167,6 +167,9 @@ const UsageIndicator = GObject.registerClass(class UsageIndicator extends PanelM
 
         // 菜单整体加宽，卡片之间有呼吸空间
         this.menu.box.add_style_class_name('tpu-menu');
+        // 菜单左边缘对齐顶栏内容的左边缘；默认按按钮中心定位，
+        // 像本扩展这种较宽的指示器会把弹窗明显往右推。
+        this.menu.setSourceAlignment(0.0);
 
         // 尚未拿到数据时的初始菜单
         this._showMessage('正在获取用量…');
