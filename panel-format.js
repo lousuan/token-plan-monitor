@@ -77,17 +77,17 @@ export function formatCountdown(resetAt, now = Date.now()) {
 }
 
 // 顶栏月度重置文案：≥1 天只显示整天，<1 天显示小时（不足 1 小时按 1 小时）；
-// 已到期显示“即将重置”。resetAt 无效返回 ''（顶栏保持原样式，不追加后缀）。
+// 已到期显示“即将”。resetAt 无效返回 ''（顶栏保持原样式，不追加后缀）。
 export function formatMonthlyResetText(resetAt, now = Date.now()) {
     const ts = resetTimestamp(resetAt);
     if (ts === null)
         return '';
     const diff = ts - now;
     if (diff <= 0)
-        return '即将重置';
+        return '即将';
     if (diff >= 86400e3)
-        return `${Math.floor(diff / 86400e3)} 天后重置`;
-    return `${Math.max(1, Math.floor(diff / 3600e3))} 小时后重置`;
+        return `${Math.floor(diff / 86400e3)} 天`;
+    return `${Math.max(1, Math.floor(diff / 3600e3))} 小时`;
 }
 
 export function roundPercent(value) {
@@ -130,7 +130,7 @@ export function canonicalSlots(result) {
 // [{text:'KM', role:'abbr'}, {text:'5小时', role:'label'},
 //  {text:'90%', role:'percent', percent:90, infinite:false}, …,
 //  {text:'∞', role:'percent', percent:null, infinite:true},
-//  {text:'|', role:'plain'}, {text:'6 天后重置', role:'plain'}]
+//  {text:'|', role:'plain'}, {text:'6 天', role:'plain'}]
 export function formatProviderTopbarSegments(result, now = Date.now()) {
     const slots = canonicalSlots(result);
     const segments = [{text: normalizeAbbr(result?.abbr), role: 'abbr'}];
@@ -148,7 +148,7 @@ export function formatProviderTopbarSegments(result, now = Date.now()) {
             });
         }
     }
-    // 月度窗口有重置时间时追加普通颜色的“| x 天后重置”。
+    // 月度窗口有重置时间时追加普通颜色的“| x 天 / x 小时”。
     // 查不到时间就不追加，保持原有格式。
     const monthSlot = slots.find(slot => slot.kind === 'month');
     const monthlyReset = formatMonthlyResetText(monthSlot?.window?.resetAt, now);
@@ -160,7 +160,7 @@ export function formatProviderTopbarSegments(result, now = Date.now()) {
 }
 
 // 字符串版本直接从分段派生，保证两者永远一致。
-// 形如 'KM 5小时 90% 周 72% 月 ∞ | 6 天后重置'
+// 形如 'KM 5小时 90% 周 72% 月 ∞ | 6 天'
 export function formatProviderTopbar(result, now = Date.now()) {
     return formatProviderTopbarSegments(result, now)
         .map(segment => segment.text)
