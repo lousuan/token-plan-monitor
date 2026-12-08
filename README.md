@@ -75,4 +75,4 @@ tools/test-shell.sh         # GNOME 50+：临时 headless Shell 冒烟测试，�
 tools/package.sh             # 生成可上传 extensions.gnome.org 的 zip
 ```
 
-`tools/test-shell.sh` 会重新打包，用 `gnome-shell-test-tool --headless` 启动一个全新的临时 GNOME Shell，安装并启用扩展，确认顶栏指示器和后端模块能正常加载。它不会影响当前桌面，也不会触发注销。
+`tools/test-shell.sh` 会重新打包，用 `gnome-shell-test-tool --headless` 启动一个全新的临时 GNOME Shell，安装并启用扩展，确认顶栏指示器、后端模块以及三条进度条能正常加载和绘制。它不会影响当前桌面，也不会触发注销。

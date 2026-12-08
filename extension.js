@@ -113,7 +113,7 @@ const UsageBar = GObject.registerClass(class UsageBar extends St.DrawingArea {
             if (fillWidth > 0) {
                 this._roundedRect(cr, 0, 0, fillWidth, height,
                     Math.min(radius, fillWidth / 2));
-                cr.setSourceRGBA(...this._color);
+                cr.setSourceRGBA(...this._color, 1.0);
                 cr.fill();
             }
         } finally {
